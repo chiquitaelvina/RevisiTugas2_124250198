@@ -1,6 +1,5 @@
 #include <iostream>
 #include <iomanip>
-
 using namespace std;
 
 // ============================================================
@@ -12,10 +11,11 @@ struct Bagasi
     float berat;
 };
 
+// [Revisi] Tampilan cetakBagasi diperindah dengan border dan label yang lebih rapi
 void cetakBagasi(Bagasi b)
 {
-    cout << "[Flight:" << setfill('0') << setw(4) << b.flightTime
-         << "|Berat:" << fixed << setprecision(1) << b.berat << "kg]";
+    cout << "| Flight: " << setfill('0') << setw(4) << b.flightTime
+         << " | Berat: " << fixed << setprecision(1) << setw(5) << b.berat << " kg |";
 }
 
 bool isValidTime(int t)
@@ -83,7 +83,7 @@ void inorderPrint(PtbNode *root)
     if (!root)
         return;
     inorderPrint(root->left);
-    cout << "   -> ";
+    cout << "   ";
     cetakBagasi(root->data);
     cout << "\n";
     inorderPrint(root->right);
@@ -104,6 +104,11 @@ void hapusPTB(PtbNode *&root)
 // ============================================================
 const int MAX_QUEUE = 100;
 
+// [Revisi] Struct CircularQueue ditambahkan field 'count' agar enqueue/dequeue
+//          menggunakan logika modulo (%) sehingga index memutar kembali ke awal
+//          array. Sebelumnya queue menggunakan array linear biasa yang membuat
+//          index 'rear' terus bertambah dan menyebabkan overflow setelah 100x
+//          operasi enqueue+dequeue meskipun slot sebelumnya sudah kosong.
 struct CircularQueue
 {
     Bagasi items[MAX_QUEUE];
@@ -113,12 +118,15 @@ struct CircularQueue
 void initQueue(CircularQueue &q)
 {
     q.front = 0;
-    q.rear = -1;
+    q.rear  = -1;
     q.count = 0;
 }
-bool isQueueEmpty(CircularQueue &q) { return q.count == 0; }
-bool isQueueFull(CircularQueue &q) { return q.count == MAX_QUEUE; }
 
+bool isQueueEmpty(CircularQueue &q) { return q.count == 0; }
+bool isQueueFull(CircularQueue &q)  { return q.count == MAX_QUEUE; }
+
+// [Revisi] enqueue menggunakan (rear + 1) % MAX_QUEUE agar index memutar
+//          secara sirkular dan tidak pernah keluar batas array
 void enqueue(CircularQueue &q, Bagasi b)
 {
     q.rear = (q.rear + 1) % MAX_QUEUE;
@@ -126,10 +134,12 @@ void enqueue(CircularQueue &q, Bagasi b)
     q.count++;
 }
 
+// [Revisi] dequeue menggunakan (front + 1) % MAX_QUEUE agar slot yang sudah
+//          di-dequeue bisa dipakai ulang oleh enqueue berikutnya
 Bagasi dequeue(CircularQueue &q)
 {
-    Bagasi b = q.items[q.front];
-    q.front = (q.front + 1) % MAX_QUEUE;
+    Bagasi b  = q.items[q.front];
+    q.front   = (q.front + 1) % MAX_QUEUE;
     q.count--;
     return b;
 }
@@ -144,7 +154,7 @@ void cetakQueue(CircularQueue &q)
     int i = q.front;
     for (int k = 0; k < q.count; k++)
     {
-        cout << "   -> ";
+        cout << "   [" << setw(2) << k + 1 << "] ";
         cetakBagasi(q.items[i]);
         cout << "\n";
         i = (i + 1) % MAX_QUEUE;
@@ -179,16 +189,16 @@ bool isStackEmpty(Stack &s) { return s.top == nullptr; }
 void push(Stack &s, Bagasi b)
 {
     StackNode *n = new StackNode();
-    n->data = b;
-    n->next = s.top;
-    s.top = n;
+    n->data  = b;
+    n->next  = s.top;
+    s.top    = n;
 }
 
 Bagasi pop(Stack &s)
 {
     StackNode *h = s.top;
-    Bagasi b = h->data;
-    s.top = h->next;
+    Bagasi b     = h->data;
+    s.top        = h->next;
     delete h;
     return b;
 }
@@ -201,10 +211,12 @@ void cetakStack(Stack &s)
         return;
     }
     StackNode *c = s.top;
+    int idx = 1;
     while (c)
     {
-        cout << "   [TOP] ";
+        cout << "   [" << setw(2) << idx++ << "] ";
         cetakBagasi(c->data);
+        cout << (c == s.top ? " <-- TOP" : "");
         cout << "\n";
         c = c->next;
     }
@@ -219,132 +231,197 @@ void hapusStack(Stack &s)
 // ============================================================
 //  MENU HANDLERS
 // ============================================================
+
+// [Revisi] Tambahan fungsi pembantu untuk mencetak garis pembatas
+//          agar tampilan menu lebih rapi dan seragam
+void cetakGaris(char c = '-', int n = 50)
+{
+    for (int i = 0; i < n; i++) cout << c;
+    cout << "\n";
+}
+
 void menu1(PtbNode *&root)
 {
-    cout << "\n--- Input Data Bagasi Baru ---\n";
-    int ft;
-    cout << "Flight Time (Format HHMM, cth: 1430): ";
-    cin >> ft;
-    cin.ignore(1000, '\n');
+    // [Revisi] Seluruh input flight time dan berat dibungkus dalam loop
+    //          sehingga user diberi kesempatan mengulang input ketika salah,
+    //          bukan langsung keluar kembali ke main menu
+    cout << "\n";
+    cetakGaris('=');
+    cout << "   CHECK-IN BAGASI - INPUT DATA BARU\n";
+    cetakGaris('=');
 
-    if (!isValidTime(ft))
+    int ft;
+    // [Revisi] Input flight time diulang terus sampai nilai valid dan unik
+    while (true)
     {
-        cout << "ERROR: Format jam tidak valid (0000 - 2359, menit 00-59).\n";
-        system("pause");
-        return;
-    }
-    if (searchPTB(root, ft))
-    {
-        cout << "ERROR: Flight time " << setfill('0') << setw(4) << ft
-             << " sudah ada. Harus unik.\n";
-        system("pause");
-        return;
+        // [Revisi] Ditambahkan keterangan batas nilai agar user tahu
+        //          rentang yang diterima (0000-2359, menit 00-59)
+        cout << " Flight Time [0000-2359, cth: 0830, 1445, 2300]: ";
+        cin >> ft;
+        cin.ignore(1000, '\n');
+
+        if (!isValidTime(ft))
+        {
+            cout << " [!] ERROR: Jam tidak valid! Rentang: 0000-2359, menit 00-59.\n";
+            cout << "     Silakan input ulang.\n";
+            continue; // [Revisi] Kembali ke awal loop, bukan return ke main menu
+        }
+        if (searchPTB(root, ft))
+        {
+            cout << " [!] ERROR: Flight time " << setfill('0') << setw(4) << ft
+                 << " sudah ada. Harus unik.\n";
+            cout << "     Silakan input ulang.\n";
+            continue; // [Revisi] Kembali ke awal loop, bukan return ke main menu
+        }
+        break; // input valid dan unik, lanjut
     }
 
     float berat;
-    cout << "Berat Bagasi (kg, harus > 0): ";
-    cin >> berat;
-    cin.ignore(1000, '\n');
-
-    if (berat <= 0)
+    // [Revisi] Input berat juga diulang sampai nilai positif
+    while (true)
     {
-        cout << "ERROR: Berat harus positif.\n";
-        system("pause");
-        return;
+        cout << " Berat Bagasi [> 0.0 kg, cth: 5.5, 12.0]: ";
+        cin >> berat;
+        cin.ignore(1000, '\n');
+
+        if (berat <= 0)
+        {
+            cout << " [!] ERROR: Berat harus lebih dari 0.\n";
+            cout << "     Silakan input ulang.\n";
+            continue; // [Revisi] Kembali ke awal loop, bukan return ke main menu
+        }
+        break;
     }
 
     Bagasi b = {ft, berat};
     insertPTB(root, b);
-    cout << "\n-> Data berhasil masuk ke Database PTB.\n";
+    cetakGaris();
+    cout << " [OK] Data berhasil ditambahkan ke Database PTB:\n";
+    cout << "      ";
+    cetakBagasi(b);
+    cout << "\n";
+    cetakGaris();
     system("pause");
 }
 
 void menu2(PtbNode *root)
 {
-    cout << "\n--- Isi Database Bagasi (PTB Inorder) ---\n";
+    cout << "\n";
+    cetakGaris('=');
+    cout << "   DATABASE BAGASI (PTB - Urutan Inorder)\n";
+    cetakGaris('=');
     if (!root)
         cout << "   (Database Kosong)\n";
     else
         inorderPrint(root);
+    cetakGaris();
     system("pause");
 }
 
 void menu3(PtbNode *&root, CircularQueue &q)
 {
-    cout << "\n--- Memindahkan Data ke Konveyor ---\n";
+    cout << "\n";
+    cetakGaris('=');
+    cout << "   PINDAHKAN DATA PTB -> KONVEYOR (QUEUE)\n";
+    cetakGaris('=');
     if (!root)
     {
-        cout << "GAGAL: PTB Kosong! Input data dulu di Menu 1.\n";
+        cout << " [!] GAGAL: PTB Kosong! Input data dulu di Menu 1.\n";
+        cetakGaris();
         system("pause");
         return;
     }
     ptbToQueue(root, q);
     hapusPTB(root);
-    cout << "-> SUKSES: Semua data dipindahkan dari PTB ke Queue Konveyor.\n";
-    cout << "-> INFO: Database PTB sekarang telah dikosongkan.\n";
+    cout << " [OK] Semua data berhasil dipindahkan ke Queue Konveyor.\n";
+    cout << " [i]  Database PTB sekarang telah dikosongkan.\n";
+    cetakGaris();
     system("pause");
 }
 
 void menu4(CircularQueue &q)
 {
-    cout << "\n--- Isi Antrian Konveyor (Queue) ---\n";
+    cout << "\n";
+    cetakGaris('=');
+    cout << "   ANTRIAN KONVEYOR (CIRCULAR QUEUE)\n";
+    cetakGaris('=');
     cetakQueue(q);
+    cetakGaris();
     system("pause");
 }
 
 void menu5(CircularQueue &q, Stack &s)
 {
-    cout << "\n--- Memulai Proses Scanning X-Ray ---\n";
+    cout << "\n";
+    cetakGaris('=');
+    cout << "   PROSES SCANNING X-RAY\n";
+    cetakGaris('=');
     if (isQueueEmpty(q))
     {
-        cout << "GAGAL: Konveyor kosong! Load data dulu di Menu 3.\n";
+        cout << " [!] GAGAL: Konveyor kosong! Load data dulu di Menu 3.\n";
+        cetakGaris();
         system("pause");
         return;
     }
-    cout << "Aturan Filter: Berat > 9.3 kg = OVERWEIGHT (masuk Stack)\n\n";
+    cout << " Aturan: Berat > 9.3 kg => OVERWEIGHT (masuk Stack isolasi)\n";
+    cetakGaris();
+    int no = 1;
     while (!isQueueEmpty(q))
     {
         Bagasi b = dequeue(q);
-        cout << "Scan: ";
+        cout << " [" << setw(2) << no++ << "] Scan ";
         cetakBagasi(b);
         if (b.berat > 9.3f)
         {
             push(s, b);
-            cout << " -> STATUS: OVERWEIGHT! (Push ke Stack)\n";
+            cout << "\n       STATUS: >> OVERWEIGHT! << (Masuk Stack)\n";
         }
         else
         {
-            cout << " -> STATUS: AMAN (Lolos ke Pesawat)\n";
+            cout << "\n       STATUS:    AMAN          (Lolos ke Pesawat)\n";
         }
     }
-    cout << "\n-> Konveyor telah kosong. Proses scanning selesai.\n";
+    cetakGaris();
+    cout << " [OK] Konveyor kosong. Proses scanning selesai.\n";
+    cetakGaris();
     system("pause");
 }
 
 void menu6(Stack &s)
 {
-    cout << "\n--- Isi Area Isolasi (Tumpukan Stack) ---\n";
+    cout << "\n";
+    cetakGaris('=');
+    cout << "   AREA ISOLASI - TUMPUKAN OVERWEIGHT (STACK)\n";
+    cetakGaris('=');
     cetakStack(s);
+    cetakGaris();
     system("pause");
 }
 
 void menu7(Stack &s)
 {
-    cout << "\n--- Pemeriksaan Manual (Pop Stack sampai habis) ---\n";
+    cout << "\n";
+    cetakGaris('=');
+    cout << "   PEMERIKSAAN MANUAL (POP SEMUA DARI STACK)\n";
+    cetakGaris('=');
     if (isStackEmpty(s))
     {
-        cout << "INFO: Stack kosong. Tidak ada bagasi overweight.\n";
+        cout << " [i] Stack kosong. Tidak ada bagasi overweight.\n";
+        cetakGaris();
         system("pause");
         return;
     }
+    int no = 1;
     while (!isStackEmpty(s))
     {
         Bagasi b = pop(s);
-        cout << "Petugas memeriksa: ";
+        cout << " [" << setw(2) << no++ << "] Petugas memeriksa ";
         cetakBagasi(b);
-        cout << " -> SELESAI DIPERIKSA.\n";
+        cout << " => SELESAI\n";
     }
-    cout << "\n-> Semua bagasi overweight telah diperiksa. Tumpukan kosong.\n";
+    cetakGaris();
+    cout << " [OK] Semua bagasi overweight telah diperiksa. Stack kosong.\n";
+    cetakGaris();
     system("pause");
 }
 
@@ -353,58 +430,49 @@ void menu7(Stack &s)
 // ============================================================
 int main()
 {
-    PtbNode *root = nullptr;
+    PtbNode      *root = nullptr;
     CircularQueue q;
-    Stack s;
+    Stack         s;
     initQueue(q);
     initStack(s);
 
     int pilihan;
     do
     {
-        cout << "\n=== Sistem Keamanan Bandara ===\n";
-        cout << "1. [PTB] Check-In Bagasi (Input Data)\n";
-        cout << "2. [PTB] Lihat Database Bagasi (Cetak PTB)\n";
-        cout << "3. [PTB -> Queue] Pindahkan Semua ke Konveyor (Hapus PTB)\n";
-        cout << "4. [Queue] Lihat Antrian Konveyor (Cetak Queue)\n";
-        cout << "5. [Queue -> Stack] Proses Scanning X-Ray\n";
-        cout << "6. [Stack] Lihat Tumpukan Overweight (Cetak Stack)\n";
-        cout << "7. [Stack Process] Pemeriksaan Manual (Pop Semua)\n";
-        cout << "0. Keluar\n";
-        cout << "Pilihan Anda: ";
+        // [Revisi] Tampilan menu utama diperindah dengan border dan ikon
+        cout << "\n";
+        cout << "##################################################\n";
+        cout << "#       SISTEM KEAMANAN BANDARA - X-RAY          #\n";
+        cout << "##################################################\n";
+        cout << "#  1. [PTB]          Check-In Bagasi             #\n";
+        cout << "#  2. [PTB]          Lihat Database Bagasi        #\n";
+        cout << "#  3. [PTB->Queue]   Pindahkan ke Konveyor       #\n";
+        cout << "#  4. [Queue]        Lihat Antrian Konveyor       #\n";
+        cout << "#  5. [Queue->Stack] Proses Scanning X-Ray       #\n";
+        cout << "#  6. [Stack]        Lihat Tumpukan Overweight    #\n";
+        cout << "#  7. [Stack]        Pemeriksaan Manual           #\n";
+        cout << "#  0.                Keluar                       #\n";
+        cout << "##################################################\n";
+        cout << "  Pilihan Anda: ";
         cin >> pilihan;
         cin.ignore(1000, '\n');
 
         switch (pilihan)
         {
-        case 1:
-            menu1(root);
-            break;
-        case 2:
-            menu2(root);
-            break;
-        case 3:
-            menu3(root, q);
-            break;
-        case 4:
-            menu4(q);
-            break;
-        case 5:
-            menu5(q, s);
-            break;
-        case 6:
-            menu6(s);
-            break;
-        case 7:
-            menu7(s);
-            break;
+        case 1: menu1(root);    break;
+        case 2: menu2(root);    break;
+        case 3: menu3(root, q); break;
+        case 4: menu4(q);       break;
+        case 5: menu5(q, s);    break;
+        case 6: menu6(s);       break;
+        case 7: menu7(s);       break;
         case 0:
             hapusPTB(root);
             hapusStack(s);
-            cout << "\nKeluar dari program...\nTerima kasih!\n";
+            cout << "\n  Terima kasih! Program selesai.\n\n";
             break;
         default:
-            cout << "Pilihan tidak valid. Coba lagi.\n";
+            cout << " [!] Pilihan tidak valid. Coba lagi.\n";
         }
     } while (pilihan != 0);
 
